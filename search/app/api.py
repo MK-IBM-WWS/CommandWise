@@ -129,7 +129,7 @@ async def lifespan(app: FastAPI):
     else:
         try:
             app.state.index = load_index()
-        except (OSError, ValueError):
+        except (OSError, ValueError, KeyError, TypeError, IndexError):
             app.state.index = None
             logger.exception("Ошибка загрузки индекса")
 

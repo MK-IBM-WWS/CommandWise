@@ -1,6 +1,7 @@
 """Stage, validate and activate a whole corpus version atomically."""
 
 from datetime import date
+import hashlib
 import json
 import logging
 import os
@@ -15,7 +16,7 @@ from uuid import uuid4
 import numpy as np
 
 from app.distributions import DISTRIBUTIONS
-from app.indexer import build, write_json
+from app.indexer import as_bytes, build, write_json
 from bm25_demo import SKIP_SECTIONS, split_sections
 
 logger = logging.getLogger(__name__)
@@ -63,8 +64,7 @@ class CorpusStore:
         except (OSError, ValueError, KeyError, TypeError, EOFError):
             logger.warning("Снимок индекса повреждён. Пересобираем опубликованный корпус.", exc_info=True)
 
-        seed_manifest = json.loads((self.seed / "manifest.json").read_text(encoding="utf-8"))
-        if source["seed_revision"] != seed_manifest.get("seed_revision"):
+        if source["seed_fingerprint"] != self.seed_fingerprint():
             return self.publish(self.seed, snapshot or source)
         if snapshot is None:
             return self.publish(source["corpus"], source)
@@ -116,6 +116,19 @@ class CorpusStore:
             if release is not None and not ready and release.is_dir():
                 shutil.rmtree(release)
 
+    def seed_fingerprint(self):
+        manifest = json.loads((self.seed / "manifest.json").read_text(encoding="utf-8"))
+        metadata = {key: value for key, value in manifest.items() if key != "corpus_version"}
+        digest = hashlib.sha256(as_bytes(metadata))
+        for document in sorted(manifest["documents"], key=lambda item: item["document_id"]):
+            path = self.seed / document["path"]
+            digest.update(as_bytes([document["document_id"], hashlib.sha256(path.read_bytes()).hexdigest()]))
+        # A change in the lexical pipeline invalidates a persisted BM25 index.
+        search_dir = Path(__file__).resolve().parents[1]
+        for relative in ("bm25_demo.py", "bm25_index.py", "app/indexer.py"):
+            digest.update(hashlib.sha256((search_dir / relative).read_bytes()).digest())
+        return digest.hexdigest()
+
     def copy_seed(self, destination):
         manifest = json.loads((self.seed / "manifest.json").read_text(encoding="utf-8"))
         listed = {f'{item["document_id"]}.md' for item in manifest["documents"]}
@@ -134,6 +147,8 @@ class CorpusStore:
             return []
 
         shutil.copytree(self.seed, destination, ignore=ignore_unlisted)
+        manifest["seed_fingerprint"] = self.seed_fingerprint()
+        write_json(destination / "manifest.json", manifest)
 
     def read_corpus(self, release):
         corpus = release / "corpus"
@@ -141,6 +156,7 @@ class CorpusStore:
         return {
             "documents": manifest["documents"],
             "seed_revision": manifest.get("seed_revision"),
+            "seed_fingerprint": manifest.get("seed_fingerprint"),
             "seed_document_ids": manifest.get("seed_document_ids", LEGACY_BUILTINS),
             "corpus": corpus,
             "vectors": {},

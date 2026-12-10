@@ -1,6 +1,6 @@
 {
-  "corpus_version": "68ac80f71e790bc0",
-  "seed_revision": "distro-50-2026-11-22",
+  "corpus_version": "dfbcd2df9c717371",
+  "seed_revision": "distro-52-2026-12-10",
   "seed_document_ids": [
     "apt",
     "apt-cache",
@@ -36,6 +36,7 @@
     "pactree",
     "ping",
     "ps",
+    "pwd",
     "resolvectl",
     "rfkill",
     "rm",
@@ -47,13 +48,14 @@
     "tail",
     "tar",
     "tcpdump",
+    "touch",
     "tracepath",
     "traceroute",
     "uniq",
     "wc",
     "wget"
   ],
-  "collected_at": "2026-11-22",
+  "collected_at": "2026-12-10",
   "supported_targets": [
     {
       "distribution": "debian",
@@ -1142,6 +1144,41 @@
       ]
     },
     {
+      "document_id": "pwd",
+      "path": "docs/pwd.md",
+      "category": "files",
+      "package": "coreutils",
+      "source_url": "https://manpages.debian.org/trixie/coreutils/pwd.1.en.html",
+      "distro_sections": {
+        "Debian": "debian",
+        "Fedora": "fedora",
+        "Arch Linux": "arch"
+      },
+      "distro_packages": {
+        "debian": "coreutils",
+        "fedora": "coreutils",
+        "arch": "coreutils"
+      },
+      "collected_at": "2026-12-10",
+      "verified_targets": [
+        {
+          "distribution": "debian"
+        },
+        {
+          "distribution": "fedora"
+        },
+        {
+          "distribution": "arch"
+        }
+      ],
+      "distro_sources": {
+        "debian": "https://manpages.debian.org/trixie/coreutils/pwd.1.en.html",
+        "fedora": "https://packages.fedoraproject.org/pkgs/coreutils/coreutils/",
+        "arch": "https://man.archlinux.org/man/core/coreutils/pwd.1.en"
+      },
+      "verification_method": "documentation_review"
+    },
+    {
       "document_id": "resolvectl",
       "path": "docs/resolvectl.md",
       "category": "network",
@@ -1480,6 +1517,41 @@
           "distribution": "arch"
         }
       ]
+    },
+    {
+      "document_id": "touch",
+      "path": "docs/touch.md",
+      "category": "files",
+      "package": "coreutils",
+      "source_url": "https://manpages.debian.org/trixie/coreutils/touch.1.en.html",
+      "distro_sections": {
+        "Debian": "debian",
+        "Fedora": "fedora",
+        "Arch Linux": "arch"
+      },
+      "distro_packages": {
+        "debian": "coreutils",
+        "fedora": "coreutils",
+        "arch": "coreutils"
+      },
+      "collected_at": "2026-12-10",
+      "verified_targets": [
+        {
+          "distribution": "debian"
+        },
+        {
+          "distribution": "fedora"
+        },
+        {
+          "distribution": "arch"
+        }
+      ],
+      "distro_sources": {
+        "debian": "https://manpages.debian.org/trixie/coreutils/touch.1.en.html",
+        "fedora": "https://packages.fedoraproject.org/pkgs/coreutils/coreutils/",
+        "arch": "https://man.archlinux.org/man/core/coreutils/touch.1.en"
+      },
+      "verification_method": "documentation_review"
     },
     {
       "document_id": "tracepath",

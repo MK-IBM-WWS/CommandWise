@@ -1,3 +1,4 @@
+import argparse
 import json
 import statistics
 import time
@@ -27,6 +28,10 @@ def get_key(item):
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Benchmark по разделам документации")
+    parser.add_argument("--questions", type=Path, default=QUESTIONS)
+    parser.add_argument("--output", type=Path, default=OUTPUT)
+    args = parser.parse_args()
     index = load_index()
 
     available = {
@@ -36,7 +41,7 @@ def main():
 
     questions = [
         json.loads(line)
-        for line in QUESTIONS.read_text(
+        for line in args.questions.read_text(
             encoding="utf-8"
         ).splitlines()
         if line.strip()
@@ -175,12 +180,12 @@ def main():
         "results": results,
     }
 
-    OUTPUT.parent.mkdir(
+    args.output.parent.mkdir(
         parents=True,
         exist_ok=True
     )
 
-    OUTPUT.write_text(
+    args.output.write_text(
         json.dumps(
             report,
             ensure_ascii=False,
@@ -242,7 +247,7 @@ def main():
     if problems == 0:
         print("Проблем в этом наборе не обнаружено.")
 
-    print(f"\nОтчёт: {OUTPUT}")
+    print(f"\nОтчёт: {args.output}")
 
 
 if __name__ == "__main__":
