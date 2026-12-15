@@ -1,0 +1,6 @@
+# Older Docker engines, including Astra builds with native CDI disabled.
+services:
+  llm:
+    runtime: nvidia
+    environment:
+      NVIDIA_VISIBLE_DEVICES: "nvidia.com/gpu=${CW_GPU_DEVICE:-0}"

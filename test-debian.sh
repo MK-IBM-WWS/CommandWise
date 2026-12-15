@@ -144,7 +144,8 @@ container="$("${docker_cmd[@]}" run -d --gpus "device=$gpu" \
     "$image" --host 0.0.0.0 --port 8080 \
     --model /models/qwen3-14b.gguf --alias qwen3-14b \
     --n-gpu-layers "$layers" --ctx-size "$context" --parallel 1 \
-    --flash-attn on --no-context-shift --jinja \
+    --flash-attn on --cache-type-k q8_0 --cache-type-v q8_0 \
+    --batch-size 256 --ubatch-size 128 --no-context-shift --jinja \
     --chat-template-kwargs '{"enable_thinking":false}')"
 port_mapping="$("${docker_cmd[@]}" port "$container" 8080/tcp)"
 [[ "$port_mapping" =~ ^127\.0\.0\.1:[0-9]+$ ]] || fail "Неожиданное отображение порта: $port_mapping"
@@ -164,15 +165,7 @@ export no_proxy="$NO_PROXY"
 "$python" -m app.benchmark_checkpoint generate --retrieval "$run/checkpoint-retrieval.json" \
     --llm-url "$url" --model qwen3-14b --method hybrid --max-tokens "$max_tokens" \
     --jobs 1 --output "$run/checkpoint-answers.json"
-"$python" - "$run/checkpoint-answers.json" "$run/review.jsonl" <<'PY'
-import json
-from pathlib import Path
-import sys
-report = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-with Path(sys.argv[2]).open("w", encoding="utf-8") as file:
-    for row in report["rows"]:
-        item = {"id": row["id"], "answer_sha256": row["answer_sha256"], "correct": None, "note": ""}
-        file.write(json.dumps(item, ensure_ascii=False) + "\n")
-print("Заполните review.jsonl вручную: correct = true/false, note = обоснование.")
-PY
+"$python" -m app.benchmark_checkpoint review-template --answers "$run/checkpoint-answers.json" \
+    --output "$run/review.jsonl"
+printf 'Заполните review.jsonl вручную: correct = true/false, note = обоснование.\n'
 printf 'Готово: %s\n' "$run"

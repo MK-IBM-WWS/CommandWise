@@ -8,7 +8,6 @@ import './style.css'
 import { Brand } from './brand'
 
 function SignIn({ onAccount }: { onAccount: (a: Account) => void }) {
-  const [register, setRegister] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -16,11 +15,10 @@ function SignIn({ onAccount }: { onAccount: (a: Account) => void }) {
     const values = new FormData(event.currentTarget)
     const login = String(values.get('login'))
     const password = String(values.get('password'))
-    if (register && password !== values.get('repeat')) { setError('Пароли не совпадают.'); return }
     setBusy(true)
     setError('')
     try {
-      const { user } = await api<{ user: Account }>(register ? '/auth/register' : '/auth/login', json({ login, password }))
+      const { user } = await api<{ user: Account }>('/auth/login', json({ login, password }))
       onAccount(user)
     } catch (err) {
       setError(errorText(err))
@@ -30,16 +28,11 @@ function SignIn({ onAccount }: { onAccount: (a: Account) => void }) {
     <Brand />
     <h1>Добро пожаловать</h1>
     <p className="sub">Войдите в помощник по документации Linux.</p>
-    <div className="tabs">
-      <button type="button" aria-pressed={!register} onClick={() => { setRegister(false); setError('') }} disabled={busy}>Вход</button>
-      <button type="button" aria-pressed={register} onClick={() => { setRegister(true); setError('') }} disabled={busy}>Регистрация</button>
-    </div>
-    <form key={String(register)} onSubmit={submit}>
+    <form onSubmit={submit}>
       <label className="field">Логин<input name="login" autoComplete="username" minLength={3} maxLength={40} required /></label>
-      <label className="field">Пароль<input name="password" type="password" autoComplete={register ? 'new-password' : 'current-password'} minLength={register ? 8 : undefined} required /></label>
-      {register && <label className="field">Повторите пароль<input name="repeat" type="password" autoComplete="new-password" required /></label>}
+      <label className="field">Пароль<input name="password" type="password" autoComplete="current-password" required /></label>
       {error && <p className="notice error" role="alert">{error}</p>}
-      <button className="btn" disabled={busy}>{register ? 'Создать аккаунт' : 'Войти'}</button>
+      <button className="btn" disabled={busy}>Войти</button>
     </form>
   </section></main>
 }

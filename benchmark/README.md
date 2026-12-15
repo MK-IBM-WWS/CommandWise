@@ -38,31 +38,33 @@ Accuracy равна доле полностью правильных ответ�
 
 ## Воспроизведение
 
-Для нового прогона на Debian 13 с 12 ГБ VRAM используйте `bash test-debian.sh full` из корня проекта. [Подробная инструкция и режимы запуска](TESTING-DEBIAN.md). Результаты сохраняются отдельно от архивной контрольной точки.
+### Запущенная система на Astra Linux 1.8.6 или Debian 13
 
-Из корня проекта подготовьте Python-окружение. Эмбедер должен быть скачан установщиком приложения.
-
-```bash
-cd search
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.lock.txt
-python -m app.benchmark_checkpoint prepare \
-  --embedding-dir ../.commandwise/models/embedding \
-  --k 5 --output /tmp/commandwise-retrieval.json
-```
-
-При работающем CommandWise на V100 команду генерации можно запустить с хоста, используя внутренний адрес контейнера llama.cpp. Адрес берётся командой `docker inspect`.
+Из корня установленного CommandWise выполните:
 
 ```bash
-LLM_CONTAINER="$(../commandwise.sh ps -q llm)"
-LLM_ADDRESS="$(sudo docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$LLM_CONTAINER")"
-python -m app.benchmark_checkpoint generate \
-  --retrieval /tmp/commandwise-retrieval.json \
-  --llm-url "http://${LLM_ADDRESS}:8080" --model qwen3-14b \
-  --method hybrid --max-tokens 128 --jobs 2 \
-  --output /tmp/commandwise-answers.json
+./benchmark.sh cpu
+./benchmark.sh retrieval
+./benchmark.sh full
 ```
+
+Для полного прогона необходим работающий LLM. Скрипт запускает отдельные контейнеры Search с зависимостями Python 3.13, строит временный индекс и обращается к модели через внутреннее имя `http://llm:8080`. Используются два параллельных запроса, 128 токенов на ответ, top-k 5. JSON-файлы сохраняются в новом каталоге `benchmark/results/runs/`, путь выводится в начале прогона. Для частичного прогона используйте соответствующий режим; `full` уже включает остальные этапы. Для изменения числа параллельных запросов и лимита токенов:
+
+```bash
+CW_BENCH_JOBS=1 CW_BENCH_MAX_TOKENS=256 ./benchmark.sh full
+```
+
+В каталоге полного прогона появится `review.jsonl`. После сверки с эталонами в `benchmark/questions.jsonl` заполните `correct` значением true/false и `note` обоснованием. Затем, подставив путь к каталогу своего прогона, выполните:
+
+```bash
+./benchmark.sh score benchmark/results/runs/20261216T120000Z-ABC123
+```
+
+Результат — `checkpoint-reviewed.json` с Accuracy, Correct Rejection Rate и метриками поиска. Контрольный набор исторически относится к Debian 13; операционная система хоста может быть Astra.
+
+### Независимый прогон на Debian
+
+Для отдельного тестового компьютера с Debian 13 и 12 ГБ VRAM есть `bash test-debian.sh full`. [Подробная инструкция и режимы запуска](TESTING-DEBIAN.md). Результаты сохраняются отдельно от архивной контрольной точки.
 
 Сохранённый CPU-прогон использует `Qwen3.5-4B Q4_K_M` из предыдущей сборки, llama.cpp b12464, Intel Xeon Platinum 8573C, 5 потоков и два параллельных слота по 2048 токенов. Для повторения запустите llama.cpp с той же моделью и параметрами `--n-gpu-layers 0 --parallel 2 --ctx-size 4096 --threads 5 --threads-batch 5 --cache-ram 0 --flash-attn on --no-context-shift --jinja --chat-template-kwargs '{"enable_thinking":false}'`, затем передайте в команду генерации адрес этого сервера, `--model qwen3.5-4b`, `--max-tokens 128` и `--jobs 2`.
 

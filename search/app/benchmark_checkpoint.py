@@ -202,6 +202,17 @@ def generate(args):
     save_json(args.output, report)
 
 
+def review_template(args):
+    report = read_json(args.answers)
+    if "finished_at" not in report:
+        raise ValueError("The generation run is incomplete")
+    with args.output.open("x", encoding="utf-8") as file:
+        for row in report["rows"]:
+            item = {"id": row["id"], "answer_sha256": answer_hash(row["answer"]), "correct": None, "note": ""}
+            file.write(json.dumps(item, ensure_ascii=False) + "\n")
+
+
+
 def score(args):
     report = read_json(args.answers)
     if "finished_at" not in report:
@@ -247,12 +258,15 @@ def main():
     generation.add_argument("--max-tokens", type=int, default=144)
     generation.add_argument("--jobs", type=int, choices=range(1, 9), default=1)
     generation.add_argument("--output", type=Path, required=True)
+    template = stages.add_parser("review-template", help="create a blank review for a completed run")
+    template.add_argument("--answers", type=Path, required=True)
+    template.add_argument("--output", type=Path, required=True)
     review = stages.add_parser("score", help="calculate final metrics from manual reviews")
     review.add_argument("--answers", type=Path, required=True)
     review.add_argument("--review", type=Path, required=True)
     review.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    {"prepare": prepare, "generate": generate, "score": score}[args.stage](args)
+    {"prepare": prepare, "generate": generate, "review-template": review_template, "score": score}[args.stage](args)
 
 
 if __name__ == "__main__":

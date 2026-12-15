@@ -150,8 +150,8 @@ button:disabled{cursor:default;opacity:.5;transform:none}
 .admin-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .admin-table-header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
 .admin-tabs{width:min(100%,350px);margin-bottom:0}
-.admin-users-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
-.admin-users-tools .field{width:min(100%,320px)}
+.admin-users-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.admin-users-tools .field{flex:1 1 190px;max-width:320px}
 .users-table td:first-child{overflow-wrap:anywhere}
 .user-actions{display:flex;flex-wrap:wrap;gap:6px}
 .current-account-note{margin-left:7px;color:var(--muted)}

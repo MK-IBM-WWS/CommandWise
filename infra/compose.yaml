@@ -2,18 +2,8 @@ services:
   frontend:
     build:
       context: ./frontend
-    environment:
-      CW_DOMAIN: "${CW_DOMAIN:-commandwise.invalid}"
-      NGINX_ENVSUBST_FILTER: "^CW_DOMAIN"
     ports:
-      - "443:443"
-    volumes:
-      - type: bind
-        source: ./.commandwise/tls
-        target: /etc/nginx/tls
-        read_only: true
-        bind:
-          create_host_path: false
+      - "${CW_HTTP_PORT:-80}:80"
     depends_on:
       backend:
         condition: service_started
@@ -23,10 +13,9 @@ services:
     build:
       context: ./backend
     environment:
-      DATABASE_URL: postgres://commandwise:${POSTGRES_PASSWORD:?run install-debian.sh}@postgres:5432/commandwise?sslmode=disable
-      JWT_SECRET: ${JWT_SECRET:?run install-debian.sh}
-      COOKIE_SECURE: "true"
-      PUBLIC_ORIGIN: "https://${CW_DOMAIN:-commandwise.invalid}"
+      DATABASE_URL: postgres://commandwise:${POSTGRES_PASSWORD:?run install-debian.sh or install-astra.sh}@postgres:5432/commandwise?sslmode=disable
+      JWT_SECRET: ${JWT_SECRET:?run install-debian.sh or install-astra.sh}
+      COOKIE_SECURE: "false"
       SEARCH_URL: http://search:8000
       LLM_URL: http://llm:8080
       LLM_MODEL: qwen3-14b
@@ -45,7 +34,7 @@ services:
     environment:
       POSTGRES_DB: commandwise
       POSTGRES_USER: commandwise
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run install-debian.sh}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run install-debian.sh or install-astra.sh}
     volumes:
       - database:/var/lib/postgresql/data
     healthcheck:
@@ -71,7 +60,6 @@ services:
         read_only: true
         bind:
           create_host_path: false
-          selinux: Z
     healthcheck:
       test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/ready', timeout=3).close()"]
       interval: 5s
@@ -92,7 +80,7 @@ services:
       - --alias
       - qwen3-14b
       - --n-gpu-layers
-      - all
+      - "${CW_GPU_LAYERS:-all}"
       - --ctx-size
       - "8192"
       - --parallel
@@ -100,19 +88,20 @@ services:
       - --cont-batching
       - --flash-attn
       - "on"
+      - --cache-type-k
+      - q8_0
+      - --cache-type-v
+      - q8_0
+      - --batch-size
+      - "256"
+      - --ubatch-size
+      - "128"
       - --no-context-shift
       - --jinja
       - --chat-template-kwargs
       - '{"enable_thinking":false}'
     volumes:
-      - ./.commandwise/models/llm:/models:ro,Z
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
+      - ./.commandwise/models/llm:/models:ro
     restart: unless-stopped
 
 volumes:

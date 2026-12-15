@@ -21,6 +21,9 @@ case "${1:-}" in
         echo "Контейнеры и сеть CommandWise удалены. Данные, настройки и модели сохранены."
         ;;
     --purge)
+        if (( EUID != 0 )); then
+            exec sudo -- bash "$root/uninstall.sh" --purge
+        fi
         echo "Удаляем контейнеры, данные, настройки и модели CommandWise."
         "$root/commandwise.sh" down --remove-orphans --volumes --rmi local
         rm -rf -- "$root/.commandwise"

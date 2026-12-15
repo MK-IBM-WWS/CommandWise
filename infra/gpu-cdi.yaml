@@ -1,0 +1,8 @@
+# Docker Engine with native CDI support.
+services:
+  llm:
+    runtime: runc
+    devices:
+      - "nvidia.com/gpu=${CW_GPU_DEVICE:-0}"
+    environment:
+      NVIDIA_VISIBLE_DEVICES: void

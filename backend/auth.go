@@ -124,49 +124,39 @@ func (s *server) allowAuth(r *http.Request) bool {
 	return true
 }
 
-func (s *server) entry(register bool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if !s.allowAuth(r) {
-			fail(w, 429, "AUTH_LIMIT", "Слишком много попыток. Подождите минуту.")
-			return
-		}
-		if !s.takeAuthSlot(w) {
-			return
-		}
-		defer func() { <-s.authSlots }()
-		var c credentials
-		if !readJSON(w, r, &c) {
-			return
-		}
-		c.Login = normalizeLogin(c.Login)
-		if register {
-			if !validCredentials(c) {
-				fail(w, 400, "INVALID_CREDENTIALS", "Логин от 3 до 40 знаков: латиница, цифры, точка, дефис или подчёркивание. Пароль от 8 символов до 72 байт.")
-				return
-			}
-			s.register(w, r, c)
-			return
-		}
-		if !loginPattern.MatchString(c.Login) || !validAdminPassword(c.Password) {
-			fail(w, 400, "INVALID_CREDENTIALS", "Проверьте формат логина и заполните пароль.")
-			return
-		}
-		var user account
-		var hash string
-		err := s.db.QueryRow(r.Context(), "SELECT id,login,password_hash,role FROM accounts WHERE login=$1", c.Login).
-			Scan(&user.ID, &user.Login, &hash, &user.Role)
-		if errors.Is(err, pgx.ErrNoRows) {
-			hash = string(dummyHash)
-		} else if err != nil {
-			serverError(w, err)
-			return
-		}
-		if !passwordMatches(hash, c.Password) || err != nil {
-			fail(w, 401, "BAD_LOGIN", "Неверный логин или пароль.")
-			return
-		}
-		s.issue(w, r, user, hash, 200)
+func (s *server) login(w http.ResponseWriter, r *http.Request) {
+	if !s.allowAuth(r) {
+		fail(w, 429, "AUTH_LIMIT", "Слишком много попыток. Подождите минуту.")
+		return
 	}
+	if !s.takeAuthSlot(w) {
+		return
+	}
+	defer func() { <-s.authSlots }()
+	var c credentials
+	if !readJSON(w, r, &c) {
+		return
+	}
+	c.Login = normalizeLogin(c.Login)
+	if !loginPattern.MatchString(c.Login) || !validAdminPassword(c.Password) {
+		fail(w, 400, "INVALID_CREDENTIALS", "Проверьте формат логина и заполните пароль.")
+		return
+	}
+	var user account
+	var hash string
+	err := s.db.QueryRow(r.Context(), "SELECT id,login,password_hash,role FROM accounts WHERE login=$1", c.Login).
+		Scan(&user.ID, &user.Login, &hash, &user.Role)
+	if errors.Is(err, pgx.ErrNoRows) {
+		hash = string(dummyHash)
+	} else if err != nil {
+		serverError(w, err)
+		return
+	}
+	if !passwordMatches(hash, c.Password) || err != nil {
+		fail(w, 401, "BAD_LOGIN", "Неверный логин или пароль.")
+		return
+	}
+	s.issue(w, r, user, hash, 200)
 }
 
 func (s *server) takeAuthSlot(w http.ResponseWriter) bool {
@@ -177,25 +167,6 @@ func (s *server) takeAuthSlot(w http.ResponseWriter) bool {
 		fail(w, 429, "AUTH_LIMIT", "Слишком много запросов. Повторите попытку.")
 		return false
 	}
-}
-
-func (s *server) register(w http.ResponseWriter, r *http.Request, c credentials) {
-	hash, err := hashPassword("user", c.Password)
-	if err != nil {
-		serverError(w, err)
-		return
-	}
-	user := account{uuid.New(), c.Login, "user"}
-	_, err = s.db.Exec(r.Context(), "INSERT INTO accounts (id,login,password_hash,role) VALUES ($1,$2,$3,'user')", user.ID, user.Login, hash)
-	if loginIsTaken(err) {
-		fail(w, 409, "LOGIN_EXISTS", "Этот логин уже занят.")
-		return
-	}
-	if err != nil {
-		serverError(w, err)
-		return
-	}
-	s.issue(w, r, user, hash, 201)
 }
 
 func (s *server) issue(w http.ResponseWriter, r *http.Request, user account, hash string, status int) {
@@ -233,7 +204,7 @@ func (s *server) issue(w http.ResponseWriter, r *http.Request, user account, has
 
 func (s *server) sessionCookie(w http.ResponseWriter, r *http.Request, value string, maxAge int) {
 	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: value, Path: "/", HttpOnly: true,
-		Secure: s.secureCookie || r.TLS != nil, SameSite: http.SameSiteLaxMode, MaxAge: maxAge})
+		Secure: s.secureCookie || r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https", SameSite: http.SameSiteLaxMode, MaxAge: maxAge})
 }
 
 type accountHandler func(http.ResponseWriter, *http.Request, account, uuid.UUID)

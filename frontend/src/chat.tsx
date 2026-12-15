@@ -19,7 +19,19 @@ function CodeBlock({ children }: { children: ReactNode }) {
   const [label, setLabel] = useState('Копировать')
   async function copy() {
     try {
-      await navigator.clipboard.writeText(code.current?.textContent ?? '')
+      const value = code.current?.textContent ?? ''
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(value)
+      } else {
+        const selection = window.getSelection()
+        if (!selection || !code.current) throw new Error('Clipboard unavailable')
+        const range = document.createRange()
+        range.selectNodeContents(code.current)
+        selection.removeAllRanges()
+        selection.addRange(range)
+        if (!document.execCommand('copy')) throw new Error('Clipboard unavailable')
+        selection.removeAllRanges()
+      }
       setLabel('Скопировано')
     } catch { setLabel('Выделите код для копирования') }
   }

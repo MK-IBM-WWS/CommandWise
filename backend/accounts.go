@@ -138,6 +138,39 @@ func (s *server) editAccount(w http.ResponseWriter, r *http.Request, id, sid uui
 	jsonReply(w, 200, updated)
 }
 
+// Creating an account is an administrator action; it never creates a login session.
+func (s *server) createUser(w http.ResponseWriter, r *http.Request, _ account, _ uuid.UUID) {
+	var input credentials
+	if !readJSON(w, r, &input) {
+		return
+	}
+	input.Login = normalizeLogin(input.Login)
+	if !validCredentials(input) {
+		fail(w, 400, "INVALID_CREDENTIALS", "Логин от 3 до 40 знаков: латиница, цифры, точка, дефис или подчёркивание. Пароль от 8 символов до 72 байт.")
+		return
+	}
+	if !s.takeAuthSlot(w) {
+		return
+	}
+	defer func() { <-s.authSlots }()
+	hash, err := hashPassword("user", input.Password)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	user := account{uuid.New(), input.Login, "user"}
+	_, err = s.db.Exec(r.Context(), "INSERT INTO accounts (id,login,password_hash,role) VALUES ($1,$2,$3,'user')", user.ID, user.Login, hash)
+	if loginIsTaken(err) {
+		fail(w, 409, "LOGIN_EXISTS", "Этот логин уже занят.")
+		return
+	}
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	jsonReply(w, http.StatusCreated, user)
+}
+
 func (s *server) listUsers(w http.ResponseWriter, r *http.Request, _ account, _ uuid.UUID) {
 	rows, err := s.db.Query(r.Context(), "SELECT id,login,role FROM accounts ORDER BY login")
 	if err != nil {

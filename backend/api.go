@@ -86,8 +86,7 @@ func (s *server) routes(m *http.ServeMux) {
 	m.HandleFunc("GET /api/v1/health", func(w http.ResponseWriter, _ *http.Request) { jsonReply(w, 200, map[string]string{"status": "ok"}) })
 	m.HandleFunc("GET /api/v1/ready", s.ready)
 	m.HandleFunc("GET /api/v1/corpus", s.getCorpus)
-	m.HandleFunc("POST /api/v1/auth/register", s.entry(true))
-	m.HandleFunc("POST /api/v1/auth/login", s.entry(false))
+	m.HandleFunc("POST /api/v1/auth/login", s.login)
 	m.HandleFunc("GET /api/v1/auth/me", s.protected("", func(w http.ResponseWriter, _ *http.Request, a account, _ uuid.UUID) { jsonReply(w, 200, a) }))
 	m.HandleFunc("PATCH /api/v1/auth/me", s.protected("", s.updateProfile))
 	m.HandleFunc("POST /api/v1/auth/logout", s.protected("", s.logout))
@@ -101,6 +100,7 @@ func (s *server) routes(m *http.ServeMux) {
 	m.HandleFunc("GET /api/v1/admin/documents", s.protected("admin", s.adminDocuments))
 	m.HandleFunc("POST /api/v1/admin/documents", s.protected("admin", s.adminDocuments))
 	m.HandleFunc("GET /api/v1/admin/users", s.protected("admin", s.listUsers))
+	m.HandleFunc("POST /api/v1/admin/users", s.protected("admin", s.createUser))
 	m.HandleFunc("PATCH /api/v1/admin/users/{user_id}", s.protected("admin", s.updateUser))
 	m.HandleFunc("DELETE /api/v1/admin/users/{user_id}", s.protected("admin", s.deleteUser))
 	m.HandleFunc("/api/v1/", func(w http.ResponseWriter, _ *http.Request) {

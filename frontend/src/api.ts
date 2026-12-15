@@ -31,7 +31,7 @@ async function request(path: string, options: RequestInit = {}) {
   const response = await fetch('/api/v1' + path, { ...options, credentials: 'same-origin' })
   if (!response.ok) {
     const result: ErrorPayload = await response.json().catch(() => ({}))
-    if (response.status === 401 && !['/auth/login', '/auth/register'].includes(path)) {
+    if (response.status === 401 && path !== '/auth/login') {
       window.dispatchEvent(new Event('commandwise:unauthorized'))
     }
     throw new ApiError(response.status, result.error?.code ?? '', result.error?.message ?? 'Сервер не смог обработать запрос.')

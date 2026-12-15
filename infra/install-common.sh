@@ -3,53 +3,27 @@ set -euo pipefail
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
-source "$root/infra/https.sh"
-
-# Keep configuration private. Model files remain readable by the containers.
+# Keep access credentials private; retain account data and downloads on upgrades.
 state="$root/.commandwise"
 mkdir -p "$state/models/llm" "$state/models/embedding"
 chmod 700 "$state"
 config="$state/compose.env"
-domain=
-if [[ -s "$config" ]]; then
-    domain="$(configured_domain "$config")"
-fi
-if [[ -z "$domain" ]]; then
-    if [[ ! -t 0 ]]; then
-        echo "Запустите установщик из интерактивного терминала, чтобы указать DNS-имя." >&2
-        exit 1
+(
+    umask 077
+    temporary="$(mktemp "$state/.env-XXXXXX")"
+    trap 'rm -f -- "$temporary"' EXIT
+    if [[ -s "$config" ]]; then
+        # Drop obsolete TLS/domain restrictions while preserving DB and JWT passwords.
+        sed -E '/^(CW_DOMAIN|CW_HOST|CW_BIND|CW_PORT|COOKIE_SECURE|PUBLIC_ORIGIN)=/d' "$config" > "$temporary"
+    else
+        printf 'POSTGRES_PASSWORD=%s\nJWT_SECRET=%s\n' "$(openssl rand -hex 32)" "$(openssl rand -hex 48)" > "$temporary"
     fi
-    while true; do
-        read -r -p 'DNS-имя CommandWise (например, cw.example.org): ' domain
-        domain="${domain,,}"
-        domain="${domain%.}"
-        if valid_domain "$domain"; then
-            break
-        fi
-        echo "Укажите DNS-имя с точкой, без протокола, порта и IP-адреса." >&2
-    done
-    (
-        umask 077
-        temporary="$(mktemp "$state/.env-XXXXXX")"
-        trap 'rm -f -- "$temporary"' EXIT
-        {
-            if [[ -s "$config" ]]; then
-                sed -E '/^(CW_DOMAIN|CW_BIND|CW_PORT|COOKIE_SECURE|PUBLIC_ORIGIN)=/d' "$config"
-            else
-                postgres_password="$(openssl rand -hex 32)"
-                jwt_secret="$(openssl rand -hex 48)"
-                printf 'POSTGRES_PASSWORD=%s\nJWT_SECRET=%s\n' "$postgres_password" "$jwt_secret"
-            fi
-            printf '\nCW_DOMAIN=%s\n' "$domain"
-        } > "$temporary"
-        mv -f -- "$temporary" "$config"
-    )
-fi
-if ! valid_domain "$domain"; then
-    echo "Неверное значение CW_DOMAIN в .commandwise/compose.env." >&2
-    exit 1
-fi
-ensure_tls_certificate "$domain" "$state/tls"
+    mv -f -- "$temporary" "$config"
+)
+
+./commandwise.sh config --quiet
+./commandwise.sh pull postgres llm
+./enable-cdi.sh
 
 download() {
     local url="$1" dest="$2" sha="$3"
@@ -75,7 +49,6 @@ download "$e5/model.onnx" "$state/models/embedding/model.onnx" 'ca456c06b3a9505d
 download "$e5/tokenizer.json" "$state/models/embedding/tokenizer.json" '0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39'
 
 ./commandwise.sh config --quiet
-./commandwise.sh pull postgres llm
 ./commandwise.sh build backend frontend search
 ./repair-db-auth.sh
 

@@ -25,3 +25,6 @@ node_modules/
 dist/
 backend/commandwise
 .commandwise/
+
+# New benchmark runs (historical checkpoint is tracked)
+benchmark/results/runs/

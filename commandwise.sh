@@ -2,27 +2,28 @@
 set -euo pipefail
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-config="$root/.commandwise/compose.env"
-
-# The deployment file is authoritative for the database credential and TLS name.
-unset POSTGRES_PASSWORD CW_DOMAIN
-
-docker_args=(docker --host unix:///var/run/docker.sock)
+# The installer protects compose.env and the model directory with mode 0700.
+# Check the configuration only after acquiring the Docker host's privileges.
 if (( EUID != 0 )); then
-    docker_args=(sudo "${docker_args[@]}")
+    exec sudo -- bash "$root/commandwise.sh" "$@"
 fi
-compose=("${docker_args[@]}" compose --project-name commandwise \
-    --project-directory "$root" -f "$root/infra/compose.yaml")
-if [[ -s "$config" ]]; then
-    exec "${compose[@]}" --env-file "$config" "$@"
+config="$root/.commandwise/compose.env"
+unset POSTGRES_PASSWORD JWT_SECRET CW_GPU_MODE CW_GPU_DEVICE CW_GPU_LAYERS CW_HTTP_PORT CW_DOMAIN LLAMA_IMAGE
+if [[ ! -s "$config" ]]; then
+    if [[ ${1:-} != down ]]; then
+        echo "Не найден $config. Выполните ./install-astra.sh или ./install-debian.sh из каталога установленного проекта." >&2
+        exit 1
+    fi
+    # Compose still interpolates the definitions when removing the project.
+    config="$(mktemp)"
+    trap 'rm -f -- "$config"' EXIT
+    printf 'POSTGRES_PASSWORD=unused-for-down\nJWT_SECRET=unused-for-down\n' > "$config"
 fi
-if [[ ${1:-} != down ]]; then
-    echo "Сначала выполните ./install-debian.sh на Debian 13." >&2
-    exit 1
-fi
-
-# Compose still interpolates the service definitions when removing the project.
-config="$(mktemp)"
-trap 'rm -f -- "$config"' EXIT
-printf 'POSTGRES_PASSWORD=unused-for-down\nJWT_SECRET=unused-for-down\n' > "$config"
-"${compose[@]}" --env-file "$config" "$@"
+mode="$(sed -n 's/^CW_GPU_MODE=//p' "$config" | tail -n 1)"
+case "${mode:-runtime}" in
+    cdi|runtime) mode="${mode:-runtime}" ;;
+    *) echo "Неверный CW_GPU_MODE в $config." >&2; exit 1 ;;
+esac
+docker --host unix:///var/run/docker.sock compose --project-name commandwise \
+    --project-directory "$root" -f "$root/infra/compose.yaml" -f "$root/infra/gpu-$mode.yaml" \
+    --env-file "$config" "$@"
