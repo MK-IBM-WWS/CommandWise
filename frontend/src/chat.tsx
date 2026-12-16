@@ -21,18 +21,27 @@ function CodeBlock({ children }: { children: ReactNode }) {
   const [label, setLabel] = useState('Копировать')
   async function copy() {
     try {
-      const value = code.current?.textContent ?? ''
+      // Markdown parsers append a newline to fenced code. Leave command execution to the user.
+      const value = (code.current?.textContent ?? '').replace(/\r?\n$/, '')
+      let copied = false
       if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(value)
-      } else {
-        const selection = window.getSelection()
-        if (!selection || !code.current) throw new Error('Clipboard unavailable')
-        const range = document.createRange()
-        range.selectNodeContents(code.current)
-        selection.removeAllRanges()
-        selection.addRange(range)
-        if (!document.execCommand('copy')) throw new Error('Clipboard unavailable')
-        selection.removeAllRanges()
+        try { await navigator.clipboard.writeText(value); copied = true }
+        catch { /* The same-origin HTTP UI also supports the browser's legacy copy API. */ }
+      }
+      if (!copied) {
+        const field = document.createElement('textarea')
+        field.value = value
+        field.setAttribute('readonly', '')
+        field.style.cssText = 'position:fixed;left:0;top:0;opacity:0;pointer-events:none'
+        const focused = document.activeElement
+        document.body.appendChild(field)
+        try {
+          field.select()
+          if (!document.execCommand('copy')) throw new Error('Clipboard unavailable')
+        } finally {
+          field.remove()
+          if (focused instanceof HTMLElement) focused.focus({ preventScroll: true })
+        }
       }
       setLabel('Скопировано')
     } catch { setLabel('Выделите код для копирования') }
@@ -93,6 +102,7 @@ export function ChatPage({ account, onAccountChange, logout }: AccountMenuProps)
   const attempts = useRef(new Map<string, Attempt>())
   const accountKey = 'commandwise.chat.' + account.id
   const current = chats.find(item => item.id === chatID)
+  const terminalOpen = Boolean(current && terminalChat === current.id)
   const currentLive = live[chatID]
   const messages = conversation?.id === chatID ? conversation.items : []
   const pending = messages.find(message => activeStatus(message.status))
@@ -170,7 +180,7 @@ export function ChatPage({ account, onAccountChange, logout }: AccountMenuProps)
   useLayoutEffect(() => {
     const box = thread.current
     if (box && pin.current) box.scrollTop = box.scrollHeight
-  }, [conversation, currentLive, chatID])
+  }, [conversation, currentLive, chatID, terminalOpen])
 
   async function openNew() {
     setError('')
@@ -314,52 +324,55 @@ export function ChatPage({ account, onAccountChange, logout }: AccountMenuProps)
       </nav>
       <AccountMenu account={account} onAccountChange={onAccountChange} logout={logout} onError={setError} />
     </aside>
-    <main className="chat">
-      <header className="chat-header">
-        <button className="small-btn sidebar-toggle" aria-expanded={sidebar} onClick={() => setSidebar(!sidebar)}>Чаты</button>
-        <div className="chat-heading"><strong>{current?.title ?? 'Чат с документацией'}</strong>{current && <small>{targetLabel(current)}</small>}</div>
-        {current && <button className="small-btn terminal-toggle" onClick={() => setTerminalChat(current.id)}>Терминал</button>}
-        {current && <button className="small-btn" disabled={busy} onClick={() => void remove()}>Удалить</button>}
-      </header>
-      {(error || chatErrors[chatID]) && <p role="alert" className="notice error inline-error">{chatErrors[chatID] || error}
-        <button className="small-btn" onClick={() => { setError(''); errorFor(chatID, '') }}>Закрыть</button>
-      </p>}
-      <section className="msgs" ref={thread} aria-label="Сообщения" onScroll={event => {
-        const box = event.currentTarget
-        pin.current = box.scrollHeight - box.scrollTop - box.clientHeight < 100
-      }}>
-        <div>
-          {!current && <div className="empty"><h1>Команды Linux</h1><p>Выберите дистрибутив, чтобы получить ответ по его документации.</p><button className="btn" onClick={() => void openNew()}>Создать чат</button></div>}
-          {current && !display.length && <p className="sub">Задайте вопрос о команде или задаче в {targetLabel(current)}.</p>}
-          {display.map(message => {
-            const overlay = currentLive?.id === message.id && activeStatus(message.status) ? currentLive : undefined
-            const state = overlay?.status ?? message.status
-            const text = overlay && overlay.text.length > message.content.length ? overlay.text : message.content
-            const sources = overlay?.sources.length ? overlay.sources : message.sources
-            return <article key={message.id} className={'m ' + (message.role === 'user' ? 'u' : 'ai')}>
-              {message.role === 'user' ? <p className="user-text">{text}</p> : <Markdown text={text} sources={sources} openSource={card => void inspect(message, card)} />}
-              {activeStatus(state) && <p className="message-status" role="status">{statusLabel(state)}…</p>}
-              {state === 'error' && <p className="message-status" role="alert">{overlay?.error || message.error || 'Генерация прервана.'}</p>}
-              {state === 'cancelled' && <p className="message-status">Остановлено</p>}
-              {(overlay?.finish ?? message.finish_reason) === 'length' && <p className="message-status">Достигнут лимит длины ответа.</p>}
-              {sources.length > 0 && <div className="sources">{sources.map(source => <button key={source.chunk_id} className="small-btn" onClick={() => void inspect(message, source)}>
-                [{source.ref}] {source.section || source.title}
-              </button>)}</div>}
-            </article>
-          })}
-        </div>
-      </section>
-      {current && <form className="composer" onSubmit={send}>
-        <textarea key={chatID} name="question" value={drafts[chatID] ?? ''} onChange={event => setDrafts(values => ({ ...values, [chatID]: event.target.value }))}
-          onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit() } }}
-          rows={1} placeholder="Напишите сообщение" aria-label="Сообщение" maxLength={4000} />
-        {busy ? <button type="button" className="small-btn stop" onClick={() => void stop()} disabled={!pendingID || stopping}>Остановить</button>
-          : <button className="send" aria-label="Отправить" disabled={!drafts[chatID]?.trim()}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
-          </button>}
-      </form>}
-    </main>
-    {current && terminalChat === current.id && <Suspense fallback={<p role="status" className="notice">Загружаем терминал…</p>}><LinuxTerminal key={current.id} chat={current} onClose={() => setTerminalChat('')} /></Suspense>}
+    <div className={'chat-workspace' + (terminalOpen ? ' with-terminal' : '')}>
+      <main className="chat">
+        <header className="chat-header">
+          <button className="small-btn sidebar-toggle" aria-expanded={sidebar} onClick={() => setSidebar(!sidebar)}>Чаты</button>
+          <div className="chat-heading"><strong>{current?.title ?? 'Чат с документацией'}</strong>{current && <small>{targetLabel(current)}</small>}</div>
+          {current && <button className="small-btn terminal-toggle" aria-expanded={terminalOpen} aria-controls={terminalOpen ? 'linux-terminal' : undefined}
+            onClick={() => setTerminalChat(terminalOpen ? '' : current.id)}>{terminalOpen ? 'Скрыть терминал' : 'Терминал'}</button>}
+          {current && <button className="small-btn" disabled={busy} onClick={() => void remove()}>Удалить</button>}
+        </header>
+        {(error || chatErrors[chatID]) && <p role="alert" className="notice error inline-error">{chatErrors[chatID] || error}
+          <button className="small-btn" onClick={() => { setError(''); errorFor(chatID, '') }}>Закрыть</button>
+        </p>}
+        <section className="msgs" ref={thread} aria-label="Сообщения" onScroll={event => {
+          const box = event.currentTarget
+          pin.current = box.scrollHeight - box.scrollTop - box.clientHeight < 100
+        }}>
+          <div>
+            {!current && <div className="empty"><h1>Команды Linux</h1><p>Выберите дистрибутив, чтобы получить ответ по его документации.</p><button className="btn" onClick={() => void openNew()}>Создать чат</button></div>}
+            {current && !display.length && <p className="sub">Задайте вопрос о команде или задаче в {targetLabel(current)}.</p>}
+            {display.map(message => {
+              const overlay = currentLive?.id === message.id && activeStatus(message.status) ? currentLive : undefined
+              const state = overlay?.status ?? message.status
+              const text = overlay && overlay.text.length > message.content.length ? overlay.text : message.content
+              const sources = overlay?.sources.length ? overlay.sources : message.sources
+              return <article key={message.id} className={'m ' + (message.role === 'user' ? 'u' : 'ai')}>
+                {message.role === 'user' ? <p className="user-text">{text}</p> : <Markdown text={text} sources={sources} openSource={card => void inspect(message, card)} />}
+                {activeStatus(state) && <p className="message-status" role="status">{statusLabel(state)}…</p>}
+                {state === 'error' && <p className="message-status" role="alert">{overlay?.error || message.error || 'Генерация прервана.'}</p>}
+                {state === 'cancelled' && <p className="message-status">Остановлено</p>}
+                {(overlay?.finish ?? message.finish_reason) === 'length' && <p className="message-status">Достигнут лимит длины ответа.</p>}
+                {sources.length > 0 && <div className="sources">{sources.map(source => <button key={source.chunk_id} className="small-btn" onClick={() => void inspect(message, source)}>
+                  [{source.ref}] {source.section || source.title}
+                </button>)}</div>}
+              </article>
+            })}
+          </div>
+        </section>
+        {current && <form className="composer" onSubmit={send}>
+          <textarea key={chatID} name="question" value={drafts[chatID] ?? ''} onChange={event => setDrafts(values => ({ ...values, [chatID]: event.target.value }))}
+            onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit() } }}
+            rows={1} placeholder="Напишите сообщение" aria-label="Сообщение" maxLength={4000} />
+          {busy ? <button type="button" className="small-btn stop" onClick={() => void stop()} disabled={!pendingID || stopping}>Остановить</button>
+            : <button className="send" aria-label="Отправить" disabled={!drafts[chatID]?.trim()}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+            </button>}
+        </form>}
+      </main>
+      {current && terminalOpen && <Suspense fallback={<aside id="linux-terminal" className="terminal-panel" role="status">Загружаем терминал…</aside>}><LinuxTerminal key={current.id} chat={current} onClose={() => setTerminalChat('')} /></Suspense>}
+    </div>
     <dialog ref={newDialog}>
       <form onSubmit={create}>
         <h2>Новый чат</h2>

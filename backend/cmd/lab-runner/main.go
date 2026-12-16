@@ -135,9 +135,11 @@ func name(id uuid.UUID, distro string) string { return "cw-lab-" + id.String() +
 const homeTmpfs = "rw,nosuid,nodev,size=128m,nr_inodes=8192,uid=2000,gid=2000,mode=0700"
 const tempTmpfs = "rw,nosuid,nodev,size=32m,nr_inodes=4096,mode=1777"
 
+func imageName(distro string) string { return "commandwise-lab-" + distro + ":1" }
+
 func containerConfig(id uuid.UUID, distro string) map[string]any {
 	return map[string]any{
-		"Image": "commandwise-lab-" + distro + ":1", "User": "2000:2000", "WorkingDir": "/home/lab",
+		"Image": imageName(distro), "User": "2000:2000", "WorkingDir": "/home/lab",
 		"Cmd": []string{"/bin/bash", "--noprofile", "--norc", "-i"},
 		"Tty": true, "OpenStdin": true, "StdinOnce": false,
 		"Labels": map[string]string{"org.commandwise.lab": "true", "org.commandwise.owner": id.String(), "org.commandwise.distribution": distro},
@@ -182,6 +184,7 @@ func (e engine) create(ctx context.Context, id uuid.UUID, distro string) error {
 }
 
 type containerInfo struct {
+	Image  string
 	State  struct{ Running bool }
 	Config struct {
 		Labels                    map[string]string
@@ -213,8 +216,24 @@ func (r *runner) inspect(ctx context.Context, key string) (containerInfo, error)
 
 func (r *runner) ensure(ctx context.Context, id uuid.UUID, distro string) (containerInfo, error) {
 	key := name(id, distro)
-	info, err := r.inspect(ctx, key)
+	image, err := r.engine.command(ctx, "image", "inspect", "--format", "{{.Id}}", imageName(distro))
 	if err != nil {
+		return containerInfo{}, err
+	}
+	expectedImage := strings.TrimSpace(string(image))
+	if expectedImage == "" {
+		return containerInfo{}, errors.New("missing laboratory image ID")
+	}
+	info, err := r.inspect(ctx, key)
+	// An image loaded by an updated installer may have the same tag but a new ID.
+	// Replace only a managed environment, and never interrupt an attached session.
+	replaceImage := err == nil && info.Image != expectedImage && r.active[key] == nil
+	if replaceImage {
+		if err := r.remove(ctx, key); err != nil {
+			return info, err
+		}
+	}
+	if err != nil || replaceImage {
 		if err := r.engine.create(ctx, id, distro); err != nil {
 			return info, err
 		}
@@ -222,6 +241,9 @@ func (r *runner) ensure(ctx context.Context, id uuid.UUID, distro string) (conta
 		if err != nil {
 			return info, err
 		}
+	}
+	if info.Image != expectedImage && r.active[key] == nil {
+		return info, errors.New("container uses an outdated laboratory image")
 	}
 	h := info.HostConfig
 	if info.Config.Labels["org.commandwise.lab"] != "true" || info.Config.Labels["org.commandwise.owner"] != id.String() ||

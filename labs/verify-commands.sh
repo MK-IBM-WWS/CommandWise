@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# All native commands from the shipped corpus.
-common=( cat chmod cp curl df dig du ethtool find grep head host hostnamectl ip kill ls mkdir mtr mv nc nmcli nslookup ping ps pwd resolvectl rfkill rm sort ss ssh tail tar tcpdump touch tracepath traceroute uniq wc wget )
+# Native commands from the shipped corpus and the interactive editors.
+common=( cat chmod cp curl df dig du ethtool find grep head host hostnamectl ip kill ls mkdir mtr mv nano nc nmcli nslookup ping ps pwd resolvectl rfkill rm sort ss ssh tail tar tcpdump touch tracepath traceroute uniq vi wc wget )
 case "${1:-}" in
     debian) native=( apt apt-cache apt-file dpkg dpkg-query flatpak systemctl ) ;;
     fedora) native=( dnf flatpak rpm systemctl ) ;;

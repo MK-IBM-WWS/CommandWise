@@ -5,12 +5,37 @@ import '@xterm/xterm/css/xterm.css'
 import { targetLabel, type Chat } from './api'
 
 export default function LinuxTerminal({ chat, onClose }: { chat: Chat; onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
+  const instance = useRef<Terminal | null>(null)
   const box = useRef<HTMLDivElement>(null)
   const [attempt, setAttempt] = useState(0)
   const [state, setState] = useState('Подключение…')
   const [connected, setConnected] = useState(false)
-  useEffect(() => { dialog.current?.showModal() }, [])
+  const [pasteOpen, setPasteOpen] = useState(false)
+  const [pasteText, setPasteText] = useState('')
+
+  async function pasteClipboard() {
+    const terminal = instance.current
+    if (!terminal || !connected) return
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
+        const value = await navigator.clipboard.readText()
+        if (instance.current === terminal) {
+          terminal.paste(value)
+          terminal.focus()
+        }
+        return
+      } catch { /* HTTP or denied clipboard access: show a normal paste field. */ }
+    }
+    if (instance.current === terminal) setPasteOpen(true)
+  }
+
+  function pasteFromField() {
+    if (!instance.current || !connected || !pasteText) return
+    instance.current.paste(pasteText)
+    instance.current.focus()
+    setPasteText('')
+    setPasteOpen(false)
+  }
   useEffect(() => {
     if (!box.current) return
     const terminal = new Terminal({
@@ -25,9 +50,12 @@ export default function LinuxTerminal({ chat, onClose }: { chat: Chat; onClose: 
     const fit = new FitAddon()
     terminal.loadAddon(fit)
     terminal.open(box.current)
+    instance.current = terminal
     fit.fit()
     setState('Подключение…')
     setConnected(false)
+    setPasteOpen(false)
+    setPasteText('')
     const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:'
     const socket = new WebSocket(`${scheme}//${location.host}/api/v1/chats/${chat.id}/terminal`)
     socket.binaryType = 'arraybuffer'
@@ -49,7 +77,7 @@ export default function LinuxTerminal({ chat, onClose }: { chat: Chat; onClose: 
       }
     })
     let disposed = false
-    socket.onopen = () => { setConnected(true); setState('Подключено'); resize(); terminal.focus() }
+    socket.onopen = () => { setConnected(true); setState('Подключено'); resize() }
     // Bound the client-side rendering queue, even when a command floods the terminal.
     let pending = 0
     socket.onmessage = event => {
@@ -72,19 +100,29 @@ export default function LinuxTerminal({ chat, onClose }: { chat: Chat; onClose: 
       input.dispose()
       socket.onopen = socket.onmessage = socket.onerror = socket.onclose = null
       socket.close()
+      instance.current = null
       terminal.dispose()
     }
   }, [chat.id, attempt])
 
-  return <dialog className="terminal-dialog" ref={dialog} onClose={onClose} aria-label={'Терминал ' + targetLabel(chat)}>
+  return <aside id="linux-terminal" className="terminal-panel" aria-label={'Терминал ' + targetLabel(chat)}>
     <div className="terminal-heading">
       <div><h2>{targetLabel(chat)} — терминал</h2><p className="sub" role="status">{state}</p></div>
       <div className="terminal-actions">
         {!connected && <button type="button" className="small-btn" disabled={state === 'Подключение…'} onClick={() => setAttempt(value => value + 1)}>Подключить снова</button>}
-        <button type="button" className="small-btn" onClick={() => dialog.current?.close()}>Закрыть</button>
+        <button type="button" className="small-btn" disabled={!connected} onClick={() => void pasteClipboard()}>Вставить</button>
+        <button type="button" className="small-btn" onClick={onClose}>Закрыть</button>
       </div>
     </div>
-    <div className="terminal-screen" ref={box} />
-    <p className="sub terminal-note">Рабочая папка /home/lab. Доступна локальная loopback-сеть. Файлы временные и удаляются при остановке контейнера, в том числе через 30 минут без подключений.</p>
-  </dialog>
+    {pasteOpen && <div className="terminal-paste">
+      <label htmlFor="terminal-paste-text">Вставьте текст из буфера обмена</label>
+      <textarea id="terminal-paste-text" rows={2} autoFocus value={pasteText} onChange={event => setPasteText(event.target.value)} />
+      <div className="terminal-actions">
+        <button type="button" className="small-btn" onClick={() => { setPasteOpen(false); setPasteText('') }}>Отмена</button>
+        <button type="button" className="small-btn" disabled={!connected || !pasteText} onClick={pasteFromField}>Вставить в терминал</button>
+      </div>
+    </div>}
+    <div className="terminal-screen"><div className="terminal-host" ref={box} /></div>
+    <p className="sub terminal-note">Вставка: Ctrl+V / Ctrl+Shift+V или кнопка «Вставить». Файлы в /home/lab и /tmp временные. Окружение останавливается через 30 минут без подключений.</p>
+  </aside>
 }

@@ -7,7 +7,7 @@ RUN set -eu; \
             --setopt=install_weak_deps=False --setopt=tsflags=nocaps "$@" \
             noopenh264 bash coreutils findutils grep procps-ng iproute iputils traceroute mtr ethtool bind-utils nmap-ncat \
             tcpdump curl wget2-wget openssh-clients systemd systemd-resolved NetworkManager util-linux \
-            flatpak tar rpm ca-certificates less man-db shadow-utils; \
+            flatpak tar rpm ca-certificates less man-db shadow-utils nano vim-minimal; \
     }; \
     if ! install_packages; then \
         echo 'Retry Fedora packages using the Yandex distribution mirror'; \
