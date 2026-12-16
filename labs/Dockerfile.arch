@@ -1,4 +1,8 @@
 FROM archlinux:base
+# Add a regional mirror while retaining the distribution's existing mirrors.
+RUN { printf '%s\n' 'Server = https://mirror.yandex.ru/archlinux/$repo/os/$arch'; \
+      cat /etc/pacman.d/mirrorlist; } > /tmp/commandwise-mirrorlist \
+    && mv /tmp/commandwise-mirrorlist /etc/pacman.d/mirrorlist
 RUN pacman -Syu --noconfirm --needed \
     bash coreutils findutils grep procps-ng iproute2 iputils traceroute mtr ethtool bind openbsd-netcat \
     tcpdump curl wget openssh systemd networkmanager util-linux flatpak tar pacman-contrib base-devel \

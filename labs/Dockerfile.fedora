@@ -1,9 +1,24 @@
 FROM fedora:44
-RUN dnf install -y --disable-repo=fedora-cisco-openh264 --allowerasing --setopt=install_weak_deps=False \
-    noopenh264 bash coreutils findutils grep procps-ng iproute iputils traceroute mtr ethtool bind-utils nmap-ncat \
-    tcpdump curl wget2-wget openssh-clients systemd systemd-resolved NetworkManager util-linux \
-    flatpak tar rpm ca-certificates less man-db shadow-utils \
-    && dnf clean all
+# RPM file capabilities cannot be applied on some Astra installations. The
+# laboratory runs without capabilities, so omit them during installation.
+RUN set -eu; \
+    install_packages() { \
+        dnf install -y --disable-repo=fedora-cisco-openh264 --allowerasing \
+            --setopt=install_weak_deps=False --setopt=tsflags=nocaps "$@" \
+            noopenh264 bash coreutils findutils grep procps-ng iproute iputils traceroute mtr ethtool bind-utils nmap-ncat \
+            tcpdump curl wget2-wget openssh-clients systemd systemd-resolved NetworkManager util-linux \
+            flatpak tar rpm ca-certificates less man-db shadow-utils; \
+    }; \
+    if ! install_packages; then \
+        echo 'Retry Fedora packages using the Yandex distribution mirror'; \
+        dnf clean all; \
+        install_packages \
+            --setopt=fedora.metalink= --setopt=fedora.mirrorlist= \
+            --setopt=fedora.baseurl=https://mirror.yandex.ru/fedora/linux/releases/44/Everything/x86_64/os/ \
+            --setopt=updates.metalink= --setopt=updates.mirrorlist= \
+            --setopt=updates.baseurl=https://mirror.yandex.ru/fedora/linux/updates/44/Everything/x86_64/; \
+    fi; \
+    dnf clean all
 COPY verify-commands.sh /usr/local/bin/verify-commands
 RUN bash /usr/local/bin/verify-commands fedora && useradd --uid 2000 --create-home --shell /bin/bash lab
 ENV HOME=/home/lab TERM=xterm-256color LANG=C.UTF-8
