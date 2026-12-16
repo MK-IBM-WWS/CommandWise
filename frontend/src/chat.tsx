@@ -1,4 +1,4 @@
-import { Children, Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Children, Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { Brand } from './brand'
@@ -7,6 +7,8 @@ import {
   api, ApiError, errorText, json, newRequestID, streamQuestion, targetLabel,
   type Chat, type Corpus, type Message, type Snapshot, type Source,
 } from './api'
+
+const LinuxTerminal = lazy(() => import('./terminal'))
 
 type Live = { id: string; text: string; status: Message['status']; sources: Source[]; finish?: string; error?: string }
 type Connection = { controller: AbortController; accepted: boolean }
@@ -76,6 +78,7 @@ export function ChatPage({ account, onAccountChange, logout }: AccountMenuProps)
   const [error, setError] = useState('')
   const [chatErrors, setChatErrors] = useState<Record<string, string>>({})
   const [sidebar, setSidebar] = useState(false)
+  const [terminalChat, setTerminalChat] = useState('')
   const [distribution, setDistribution] = useState('')
   const [creating, setCreating] = useState(false)
   const [stopping, setStopping] = useState(false)
@@ -100,6 +103,7 @@ export function ChatPage({ account, onAccountChange, logout }: AccountMenuProps)
   function select(id: string) {
     const previous = connections.current.get(selected.current)
     if (id !== selected.current && previous?.accepted) previous.controller.abort()
+    if (id !== selected.current) setTerminalChat('')
     selected.current = id
     pin.current = true
     setChatID(id)
@@ -314,6 +318,7 @@ export function ChatPage({ account, onAccountChange, logout }: AccountMenuProps)
       <header className="chat-header">
         <button className="small-btn sidebar-toggle" aria-expanded={sidebar} onClick={() => setSidebar(!sidebar)}>Чаты</button>
         <div className="chat-heading"><strong>{current?.title ?? 'Чат с документацией'}</strong>{current && <small>{targetLabel(current)}</small>}</div>
+        {current && <button className="small-btn terminal-toggle" onClick={() => setTerminalChat(current.id)}>Терминал</button>}
         {current && <button className="small-btn" disabled={busy} onClick={() => void remove()}>Удалить</button>}
       </header>
       {(error || chatErrors[chatID]) && <p role="alert" className="notice error inline-error">{chatErrors[chatID] || error}
@@ -354,6 +359,7 @@ export function ChatPage({ account, onAccountChange, logout }: AccountMenuProps)
           </button>}
       </form>}
     </main>
+    {current && terminalChat === current.id && <Suspense fallback={<p role="status" className="notice">Загружаем терминал…</p>}><LinuxTerminal key={current.id} chat={current} onClose={() => setTerminalChat('')} /></Suspense>}
     <dialog ref={newDialog}>
       <form onSubmit={create}>
         <h2>Новый чат</h2>

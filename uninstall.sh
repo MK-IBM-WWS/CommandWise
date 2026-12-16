@@ -18,6 +18,7 @@ fi
 case "${1:-}" in
     "")
         "$root/commandwise.sh" down --remove-orphans
+        bash "$root/infra/uninstall-labs.sh"
         echo "Контейнеры и сеть CommandWise удалены. Данные, настройки и модели сохранены."
         ;;
     --purge)
@@ -26,6 +27,7 @@ case "${1:-}" in
         fi
         echo "Удаляем контейнеры, данные, настройки и модели CommandWise."
         "$root/commandwise.sh" down --remove-orphans --volumes --rmi local
+        bash "$root/infra/uninstall-labs.sh" --purge
         rm -rf -- "$root/.commandwise"
         echo "CommandWise и его данные удалены."
         ;;

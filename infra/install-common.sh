@@ -50,6 +50,7 @@ download "$e5/tokenizer.json" "$state/models/embedding/tokenizer.json" '0b44a9d7
 
 ./commandwise.sh config --quiet
 ./commandwise.sh build backend frontend search
+bash "$root/infra/install-labs.sh"
 ./repair-db-auth.sh
 
 if [[ ! -f "$state/admin.created" ]]; then

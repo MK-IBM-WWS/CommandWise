@@ -26,6 +26,12 @@ chmod 0644 .commandwise/models/llm/qwen3-14b.gguf
 if [[ ${1:-} != --postgres-ready ]]; then
     ./repair-db-auth.sh
 fi
+if systemctl cat commandwise-lab.service >/dev/null 2>&1; then
+    systemctl enable --now commandwise-lab-firewall.service
+    /usr/local/lib/commandwise-lab/firewall
+    loginctl enable-linger commandwise-lab
+    systemctl enable --now commandwise-lab.service
+fi
 if ! ./commandwise.sh up -d --no-build; then
     ./commandwise.sh ps -a >&2 || true
     ./commandwise.sh logs --tail=100 frontend backend search llm >&2 || true

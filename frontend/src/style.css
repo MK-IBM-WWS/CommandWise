@@ -173,3 +173,20 @@ button:disabled{cursor:default;opacity:.5;transform:none}
   .admin-fields{grid-template-columns:1fr}
   .admin-card{padding:18px}
 }
+
+.terminal-dialog{width:min(980px,96vw);height:min(680px,92dvh);padding:18px;display:flex;flex-direction:column;gap:12px}
+.terminal-dialog:not([open]){display:none}
+.terminal-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.terminal-heading h2{margin-bottom:5px}
+.terminal-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.terminal-screen{flex:1;min-height:180px;min-width:0;background:#0a1531;padding:10px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.terminal-screen .xterm{height:100%}
+.terminal-note{font-size:12px}
+.lab-settings{margin:8px 0 16px;padding-top:4px}
+.lab-settings h3{margin:0 0 8px;font-size:17px}
+.lab-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.lab-row small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+.lab-settings>.small-btn{margin-top:10px}
+@media(max-width:760px){.terminal-dialog{padding:10px;height:92dvh}.terminal-heading h2{font-size:16px}.terminal-heading .sub{font-size:12px}.terminal-screen{padding:5px}.terminal-toggle{font-size:12px}}
+
+.profile-tabs{display:flex;gap:8px;margin:12px 0 16px}.profile-tabs .selected-tab{background:rgba(74,184,255,.25);border-color:var(--sky)}

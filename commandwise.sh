@@ -8,7 +8,7 @@ if (( EUID != 0 )); then
     exec sudo -- bash "$root/commandwise.sh" "$@"
 fi
 config="$root/.commandwise/compose.env"
-unset POSTGRES_PASSWORD JWT_SECRET CW_GPU_MODE CW_GPU_DEVICE CW_GPU_LAYERS CW_HTTP_PORT CW_DOMAIN LLAMA_IMAGE
+unset POSTGRES_PASSWORD JWT_SECRET CW_GPU_MODE CW_GPU_DEVICE CW_GPU_LAYERS CW_HTTP_PORT CW_DOMAIN LLAMA_IMAGE CW_LAB_GID
 if [[ ! -s "$config" ]]; then
     if [[ ${1:-} != down ]]; then
         echo "Не найден $config. Выполните ./install-astra.sh или ./install-debian.sh из каталога установленного проекта." >&2

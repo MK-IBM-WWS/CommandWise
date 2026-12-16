@@ -1,0 +1,14 @@
+FROM debian:13-slim
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    bash coreutils findutils grep procps iproute2 iputils-ping iputils-tracepath traceroute mtr-tiny \
+    ethtool dnsutils bind9-host netcat-openbsd tcpdump curl wget openssh-client systemd systemd-resolved \
+    network-manager rfkill util-linux flatpak tar apt-file ca-certificates less man-db passwd \
+    && rm -rf /var/lib/apt/lists/*
+# Retain a local package index so apt-cache and apt search can be demonstrated offline.
+RUN apt-get update
+COPY verify-commands.sh /usr/local/bin/verify-commands
+RUN bash /usr/local/bin/verify-commands debian && useradd --uid 2000 --create-home --shell /bin/bash lab
+ENV HOME=/home/lab TERM=xterm-256color LANG=C.UTF-8
+USER 2000:2000
+WORKDIR /home/lab
+CMD ["/bin/bash","--noprofile","--norc","-i"]

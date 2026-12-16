@@ -19,6 +19,13 @@ services:
       SEARCH_URL: http://search:8000
       LLM_URL: http://llm:8080
       LLM_MODEL: qwen3-14b
+    group_add:
+      - "${CW_LAB_GID:-65532}"
+    volumes:
+      - type: bind
+        source: /run/commandwise-lab-api
+        target: /run/commandwise-lab-api
+        read_only: true
     depends_on:
       postgres:
         condition: service_healthy

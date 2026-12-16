@@ -1,0 +1,12 @@
+FROM archlinux:base
+RUN pacman -Syu --noconfirm --needed \
+    bash coreutils findutils grep procps-ng iproute2 iputils traceroute mtr ethtool bind openbsd-netcat \
+    tcpdump curl wget openssh systemd networkmanager util-linux flatpak tar pacman-contrib base-devel \
+    ca-certificates less man-db shadow \
+    && pacman -Scc --noconfirm
+COPY verify-commands.sh /usr/local/bin/verify-commands
+RUN bash /usr/local/bin/verify-commands arch && useradd --uid 2000 --create-home --shell /bin/bash lab
+ENV HOME=/home/lab TERM=xterm-256color LANG=C.UTF-8
+USER 2000:2000
+WORKDIR /home/lab
+CMD ["/bin/bash","--noprofile","--norc","-i"]

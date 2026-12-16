@@ -53,6 +53,9 @@ func main() {
 }
 
 func run(ctx context.Context) error {
+	if len(os.Args) == 2 && os.Args[1] == "lab-check" {
+		return checkLabConnection(ctx)
+	}
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
 		return errors.New("DATABASE_URL is required")
@@ -137,7 +140,8 @@ func run(ctx context.Context) error {
 	result := make(chan error, 1)
 	go func() { result <- web.ListenAndServe() }()
 	log.Printf("CommandWise API listening on %s", s.address)
-	s.workers.Add(2)
+	s.workers.Add(3)
+	go s.reconcileLabs(ctx)
 	go s.dispatch(ctx)
 	go s.expireSessions(ctx)
 	select {

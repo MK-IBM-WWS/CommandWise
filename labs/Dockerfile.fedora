@@ -1,0 +1,12 @@
+FROM fedora:44
+RUN dnf install -y --allowerasing --setopt=install_weak_deps=False \
+    bash coreutils findutils grep procps-ng iproute iputils traceroute mtr ethtool bind-utils nmap-ncat \
+    tcpdump curl wget2-wget openssh-clients systemd systemd-resolved NetworkManager util-linux \
+    flatpak tar rpm ca-certificates less man-db shadow-utils \
+    && dnf clean all
+COPY verify-commands.sh /usr/local/bin/verify-commands
+RUN bash /usr/local/bin/verify-commands fedora && useradd --uid 2000 --create-home --shell /bin/bash lab
+ENV HOME=/home/lab TERM=xterm-256color LANG=C.UTF-8
+USER 2000:2000
+WORKDIR /home/lab
+CMD ["/bin/bash","--noprofile","--norc","-i"]

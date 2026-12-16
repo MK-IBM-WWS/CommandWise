@@ -1,3 +1,4 @@
+import { LabSettings } from './labs'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { api, errorText, json, type Account } from './api'
 
@@ -28,6 +29,7 @@ export function AccountEditor({ account, ownProfile, onSaved, onClose }: {
   const dialog = useRef<HTMLDialogElement>(null)
   const title = useId()
   const [busy, setBusy] = useState(false)
+  const [section, setSection] = useState<'profile' | 'labs'>('profile')
   const [error, setError] = useState('')
   const userPasswordRules = account.role === 'user' ? { minLength: 8, maxLength: 72 } : {}
 
@@ -64,6 +66,11 @@ export function AccountEditor({ account, ownProfile, onSaved, onClose }: {
 
   return <dialog ref={dialog} aria-labelledby={title} onClose={onClose} onCancel={event => { if (busy) event.preventDefault() }}>
     <h2 id={title}>{ownProfile ? 'Настройки профиля' : 'Редактирование аккаунта'}</h2>
+    {ownProfile && account.role === 'user' && <nav className="profile-tabs" aria-label="Настройки">
+      <button type="button" className={'small-btn' + (section === 'profile' ? ' selected-tab' : '')} aria-pressed={section === 'profile'} disabled={busy} onClick={() => setSection('profile')}>Аккаунт</button>
+      <button type="button" className={'small-btn' + (section === 'labs' ? ' selected-tab' : '')} aria-pressed={section === 'labs'} disabled={busy} onClick={() => setSection('labs')}>Linux-окружения</button>
+    </nav>}
+    {section === 'profile' && <>
     <p className="sub">Никнейм используется для входа.</p>
     <form onSubmit={save}>
       <label className="field">Никнейм<input name="login" defaultValue={account.login} autoComplete={ownProfile ? 'username' : 'off'}
@@ -77,5 +84,7 @@ export function AccountEditor({ account, ownProfile, onSaved, onClose }: {
         <button className="btn" disabled={busy}>{busy ? 'Сохраняем…' : 'Сохранить'}</button>
       </div>
     </form>
+    </>}
+    {section === 'labs' && <><LabSettings /><button type="button" className="btn ghost" onClick={() => dialog.current?.close()}>Закрыть</button></>}
   </dialog>
 }
